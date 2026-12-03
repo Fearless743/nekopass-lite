@@ -14,7 +14,7 @@ func testUser(t *testing.T, p *pgxpool.Pool, quota int64, limit int, isAdmin boo
 		t.Fatal(e)
 	}
 	t.Cleanup(func() {
-		for _, q := range []string{"DELETE FROM rule_events WHERE user_id=$1", "DELETE FROM usage_events WHERE user_id=$1", "DELETE FROM grants WHERE user_id=$1", "DELETE FROM rule_usage WHERE user_id=$1", "DELETE FROM rules WHERE user_id=$1", "DELETE FROM rule_groups WHERE user_id=$1", "DELETE FROM sessions WHERE user_id=$1", "DELETE FROM users WHERE id=$1"} {
+		for _, q := range []string{"DELETE FROM rule_events WHERE user_id=$1", "DELETE FROM usage_events WHERE user_id=$1", "DELETE FROM grants WHERE user_id=$1", "DELETE FROM rule_usage WHERE user_id=$1", "DELETE FROM rules WHERE user_id=$1", "DELETE FROM rule_groups WHERE user_id=$1", "DELETE FROM rule_entry_templates WHERE user_id=$1", "DELETE FROM sessions WHERE user_id=$1", "DELETE FROM users WHERE id=$1"} {
 			_, _ = p.Exec(ctx, q, id)
 		}
 	})

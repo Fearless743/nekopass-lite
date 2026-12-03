@@ -152,6 +152,12 @@ CREATE TABLE IF NOT EXISTS rule_groups (
  id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id),
  name text NOT NULL CHECK(length(name) BETWEEN 1 AND 64), UNIQUE(user_id,name)
 );
+-- Saved multi ingress/egress combinations for rule creation and editing.
+CREATE TABLE IF NOT EXISTS rule_entry_templates (
+ id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id),
+ name text NOT NULL CHECK(length(name) BETWEEN 1 AND 64),
+ entries jsonb NOT NULL DEFAULT '[]', UNIQUE(user_id,name)
+);
 CREATE TABLE IF NOT EXISTS rules (
  id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id),
  node_id bigint NOT NULL REFERENCES nodes(id), listen_host text NOT NULL DEFAULT '0.0.0.0',

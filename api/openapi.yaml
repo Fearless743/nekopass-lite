@@ -986,6 +986,30 @@ paths:
       summary: Delete group and move its rules to ungrouped
       responses:
         '200': {description: Deleted}
+  /rule-entry-templates:
+    get:
+      summary: List saved multi ingress/egress templates for the current account
+      responses:
+        '200': {description: 'Array of {id, user_id, name, entries}'}
+    post:
+      summary: Create a template holding 1–16 ingress/egress entries
+      requestBody: {$ref: '#/components/requestBodies/EntryTemplate'}
+      responses:
+        '200': {description: Template ID}
+        '400': {$ref: '#/components/responses/Error'}
+  /rule-entry-templates/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/ID'}
+    put:
+      summary: Rename or edit a template owned by the current account
+      requestBody: {$ref: '#/components/requestBodies/EntryTemplate'}
+      responses:
+        '200': {description: Template ID}
+        '400': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Delete a template owned by the current account
+      responses:
+        '200': {description: Deleted}
   /nodes/{id}:
     parameters:
       - {$ref: '#/components/parameters/ID'}
@@ -1343,6 +1367,39 @@ paths:
       responses:
         '200': {description: Scoped result}
         '403': {$ref: '#/components/responses/Error'}
+  /admin/users/{userID}/rule-entry-templates:
+    parameters:
+      - name: userID
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+    get:
+      summary: Admin-only entry templates; same contract as ordinary endpoint but scoped strictly to userID
+      responses:
+        '200': {description: Scoped result}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Admin-only entry templates; same contract as ordinary endpoint but scoped strictly to userID
+      responses:
+        '200': {description: Scoped result}
+        '403': {$ref: '#/components/responses/Error'}
+  /admin/users/{userID}/rule-entry-templates/{id}:
+    parameters:
+      - name: userID
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - {$ref: '#/components/parameters/ID'}
+    put:
+      summary: Admin-only entry templates/{id}; same contract as ordinary endpoint but scoped strictly to userID
+      responses:
+        '200': {description: Scoped result}
+        '403': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Admin-only entry templates/{id}; same contract as ordinary endpoint but scoped strictly to userID
+      responses:
+        '200': {description: Scoped result}
+        '403': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: nekopass_session, description: HTTPS session}
@@ -1387,6 +1444,26 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/RuleInput'}
+    EntryTemplate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, entries]
+            properties:
+              name: {type: string, minLength: 1, maxLength: 64}
+              entries:
+                type: array
+                minItems: 1
+                maxItems: 16
+                items:
+                  type: object
+                  required: [node_id]
+                  properties:
+                    node_id: {type: integer, format: int64, description: Ingress node authorized for the account}
+                    egress_node_id: {type: integer, format: int64, default: 0, description: Single egress node; 0 means direct when egress_group_id is also 0}
+                    egress_group_id: {type: integer, format: int64, default: 0, description: Egress node group authorized for the account; mutually exclusive with egress_node_id}
   schemas:
     IPRecoveryConfig:
       type: object

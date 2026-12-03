@@ -50,6 +50,9 @@ func (p *RuleBatchPatch) validate() error {
 	return nil
 }
 
+// sameEntryNodes reports whether two entry lists share the same ingress node
+// set. Only ingress nodes matter for port reallocation: changing exits while
+// keeping the same ingress set must preserve the shared listen port.
 func sameEntryNodes(a, b []RuleEntryInput) bool {
 	if len(a) != len(b) {
 		return false

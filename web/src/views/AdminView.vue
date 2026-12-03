@@ -1,55 +1,146 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import { computed, ref } from 'vue'
 import PageShell from '../PageShell.vue'
 import Icon from '../Icon.vue'
 import DashboardSpark from '../DashboardSpark.vue'
 import DashboardTraffic from '../DashboardTraffic.vue'
-import {api,bytes,type AdminDashboard} from '../api'
-import {usePage} from '../page'
-import type {DashboardPeriod} from '../dashboard-chart'
-const data=ref<AdminDashboard|null>(null),period=ref<DashboardPeriod>('24h'),fetching=ref(false)
-const samples=ref<{at:number;users:number;online:number;connections:number}[]>([])
-const {me,loading,error,refresh}=usePage(async()=>{
- fetching.value=true
- try{
-  const requested=period.value,result=await api<AdminDashboard>(`admin/dashboard?range=${requested}`)
-  if(requested!==period.value)return
-  data.value=result
-  const at=Date.parse(result.generated_at),s=result.stats
-  samples.value=[...samples.value.filter(p=>p.at!==at&&p.at<=at),{at,users:s.users,online:s.online_nodes,connections:s.connections}].filter(p=>p.at>=at-300000).slice(-60)
- }finally{fetching.value=false}
-},{admin:true,interval:10000})
-const stats=computed(()=>data.value?.stats)
-const date=computed(()=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(data.value?.generated_at||Date.now())))
-const time=computed(()=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(data.value?.generated_at||Date.now())))
-const trafficPoints=computed(()=>data.value?.traffic.map(p=>({at:p.at,rx:p.bytes,tx:null}))||[])
-function format(value:number){return value.toLocaleString('zh-CN')}
-function changePeriod(value:DashboardPeriod){if(period.value===value)return;period.value=value;void refresh()}
+import { api, bytes, type AdminDashboard } from '../api'
+import { usePage } from '../page'
+import type { DashboardPeriod } from '../dashboard-chart'
+import Button from '../ui/Button.vue'
+
+const data = ref<AdminDashboard | null>(null), period = ref<DashboardPeriod>('24h'), fetching = ref(false)
+const samples = ref<{ at: number; users: number; online: number; connections: number }[]>([])
+const { me, loading, error, refresh } = usePage(async () => {
+  fetching.value = true
+  try {
+    const requested = period.value, result = await api<AdminDashboard>(`admin/dashboard?range=${requested}`)
+    if (requested !== period.value) return
+    data.value = result
+    const at = Date.parse(result.generated_at), s = result.stats
+    samples.value = [...samples.value.filter(p => p.at !== at && p.at <= at), { at, users: s.users, online: s.online_nodes, connections: s.connections }].filter(p => p.at >= at - 300000).slice(-60)
+  } finally { fetching.value = false }
+}, { admin: true, interval: 10000 })
+const stats = computed(() => data.value?.stats)
+const date = computed(() => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(data.value?.generated_at || Date.now())))
+const time = computed(() => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(data.value?.generated_at || Date.now())))
+const trafficPoints = computed(() => data.value?.traffic.map(p => ({ at: p.at, rx: p.bytes, tx: null })) || [])
+function format(value: number) { return value.toLocaleString('zh-CN') }
+function changePeriod(value: DashboardPeriod) { if (period.value === value) return; period.value = value; void refresh() }
 </script>
-<template><PageShell :me="me" :loading="loading" :error="error" active="admin" admin>
- <div v-if="data&&stats" class="admin-overview" data-testid="admin-overview">
-  <div class="dashboard-heading"><div><h1>后台概览</h1><p>运行状态与业务数据</p></div><div class="dashboard-heading-actions"><time>{{date}}</time><el-button :loading="fetching" @click="refresh"><Icon name="refresh"/>刷新</el-button></div></div>
-  <div class="dashboard-stats">
-   <a class="surface dashboard-stat" href="/admin/users" data-testid="dashboard-users"><div class="dashboard-stat-label"><Icon name="user"/>用户总数</div><strong>{{format(stats.users)}}</strong><div class="dashboard-stat-detail"><span>今日新增 {{format(stats.new_users)}}</span><DashboardSpark :values="samples.map(s=>s.users)" label="最近五分钟用户数量"/></div></a>
-   <a class="surface dashboard-stat" href="/admin/nodes" data-testid="dashboard-nodes"><div class="dashboard-stat-label"><Icon name="node"/>在线节点</div><strong>{{format(stats.online_nodes)}} <small>/ {{format(stats.enabled_nodes)}}</small></strong><div class="dashboard-stat-detail"><span :class="{'dashboard-warning':stats.offline_nodes}"><i :class="['status-dot',stats.offline_nodes?'warning':'healthy']"/>{{stats.offline_nodes?`${stats.offline_nodes} 个节点离线`:stats.enabled_nodes?'已启用节点全部在线':'暂无启用节点'}}</span><DashboardSpark :values="samples.map(s=>s.online)" color="var(--dashboard-mint)" label="最近五分钟在线节点数量"/></div></a>
-   <a class="surface dashboard-stat" href="/admin/nodes" data-testid="dashboard-rules"><div class="dashboard-stat-label"><Icon name="switch"/>转发规则</div><strong>{{format(stats.rules)}}</strong><div class="dashboard-stat-detail"><span title="在线节点上报的活动转发连接合计">当前连接 {{format(stats.connections)}}</span><DashboardSpark :values="samples.map(s=>s.connections)" color="var(--dashboard-mint)" label="最近五分钟节点活动连接合计"/></div></a>
-   <div class="surface dashboard-stat"><div class="dashboard-stat-label"><Icon name="wallet"/>今日流量</div><strong>{{bytes(stats.today_traffic)}}</strong><div class="dashboard-stat-detail"><span>按计费流量统计</span></div></div>
-  </div>
-  <section class="surface dashboard-traffic"><div class="dashboard-card-heading"><h2>全网流量</h2><div class="dashboard-period" role="group" aria-label="流量时间范围"><button v-for="item in ([['24h','24 小时'],['7d','7 天'],['30d','30 天']] as const)" :key="item[0]" :class="{active:period===item[0]}" :aria-pressed="period===item[0]" @click="changePeriod(item[0])">{{item[1]}}</button></div></div><DashboardTraffic :points="data.range===period?trafficPoints:[]" :period="period" unit="bytes" total :at="Date.parse(data.generated_at)/1000"/></section>
-  <section class="surface dashboard-node-panel"><div class="dashboard-card-heading"><h2>节点概况</h2><a href="/admin/nodes">查看全部 →</a></div><div class="dashboard-table-scroll"><table class="dashboard-table"><thead><tr><th>节点</th><th>状态</th></tr></thead><tbody><tr v-for="n in data.nodes" :key="n.id"><td><a href="/admin/nodes" :title="n.name" class="dashboard-node-name">{{n.name}}</a></td><td><span :class="['dashboard-node-state',!n.enabled?'muted':n.online?'healthy':'danger']"><i class="status-dot" :class="!n.enabled?'muted':n.online?'healthy':'danger'"/>{{!n.enabled?'停用':n.online?'在线':'离线'}}</span></td></tr><tr v-if="!data.nodes.length"><td colspan="2" class="dashboard-empty">暂无节点，<a href="/admin/nodes?create=1">添加第一个节点</a></td></tr></tbody></table></div></section>
-  <footer class="surface dashboard-host"><span class="dashboard-host-label"><Icon name="node"/>面板主机</span><small>更新于 {{time}} · UTC+8</small></footer>
- </div>
- <section v-else class="surface dashboard-unavailable"><h2>后台概览暂不可用</h2><p class="subtle">请稍后重试</p><el-button :loading="fetching" @click="refresh">重新加载</el-button></section>
-</PageShell></template>
+<template>
+  <PageShell :me="me" :loading="loading" :error="error" active="admin" admin>
+    <div v-if="data && stats" class="admin-overview">
+      <div class="dashboard-heading">
+        <h1>后台概览</h1>
+        <div class="row">
+          <time class="muted" style="font-size: 14px; font-variant-numeric: tabular-nums">{{ date }}</time>
+          <Button variant="secondary" size="sm" :loading="fetching" @click="refresh"><Icon name="refresh" />刷新</Button>
+        </div>
+      </div>
+      <div class="dashboard-stats">
+        <a class="dashboard-stat" href="/admin/users">
+          <div class="dashboard-stat-label"><Icon name="user" />用户总数</div>
+          <strong class="mono">{{ format(stats.users) }}</strong>
+          <div class="dashboard-stat-detail"><span>今日新增 {{ format(stats.new_users) }}</span><DashboardSpark :values="samples.map(s => s.users)" label="最近五分钟用户数量" /></div>
+        </a>
+        <a class="dashboard-stat" href="/admin/nodes">
+          <div class="dashboard-stat-label"><Icon name="node" />在线节点</div>
+          <strong class="mono">{{ format(stats.online_nodes) }} <small>/ {{ format(stats.enabled_nodes) }}</small></strong>
+          <div class="dashboard-stat-detail">
+            <span :class="{ 'danger-text': stats.offline_nodes }">
+              <i class="dot" :class="stats.offline_nodes ? 'warn' : 'ok'" />{{ stats.offline_nodes ? `${stats.offline_nodes} 个节点离线` : stats.enabled_nodes ? '已启用节点全部在线' : '暂无启用节点' }}
+            </span>
+            <DashboardSpark :values="samples.map(s => s.online)" label="最近五分钟在线节点数量" />
+          </div>
+        </a>
+        <a class="dashboard-stat" href="/admin/nodes">
+          <div class="dashboard-stat-label"><Icon name="switch" />转发规则</div>
+          <strong class="mono">{{ format(stats.rules) }}</strong>
+          <div class="dashboard-stat-detail"><span>当前连接 {{ format(stats.connections) }}</span><DashboardSpark :values="samples.map(s => s.connections)" label="最近五分钟节点活动连接合计" /></div>
+        </a>
+        <div class="dashboard-stat">
+          <div class="dashboard-stat-label"><Icon name="wallet" />今日流量</div>
+          <strong class="mono">{{ bytes(stats.today_traffic) }}</strong>
+        </div>
+      </div>
+      <section class="surface-card">
+        <div class="dashboard-card-heading">
+          <h2>全网流量</h2>
+          <div class="dashboard-period" role="group" aria-label="流量时间范围">
+            <button v-for="item in ([['24h', '24 小时'], ['7d', '7 天'], ['30d', '30 天']] as const)" :key="item[0]" :class="{ active: period === item[0] }" :aria-pressed="period === item[0]" @click="changePeriod(item[0])">{{ item[1] }}</button>
+          </div>
+        </div>
+        <DashboardTraffic :points="data.range === period ? trafficPoints : []" :period="period" unit="bytes" :total="stats.today_traffic" :at="Date.parse(data.generated_at) / 1000" />
+      </section>
+      <section class="surface-card">
+        <div class="dashboard-card-heading">
+          <h2>节点概况</h2>
+          <a class="text-link" href="/admin/nodes">查看全部</a>
+        </div>
+        <div class="tbl-scroll">
+          <table class="tbl">
+            <thead><tr><th>节点</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr v-for="n in data.nodes" :key="n.id">
+                <td><a href="/admin/nodes" :title="n.name" style="max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block">{{ n.name }}</a></td>
+                <td>
+                  <span class="row" style="gap: 8px">
+                    <i class="dot" :class="!n.enabled ? 'off' : n.online ? 'ok' : 'bad'" />{{ !n.enabled ? '停用' : n.online ? '在线' : '离线' }}
+                  </span>
+                </td>
+              </tr>
+              <tr v-if="!data.nodes.length"><td colspan="2" class="tbl-empty">暂无节点，<a class="text-link" href="/admin/nodes?create=1">添加第一个节点</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer class="dashboard-host">
+        <span class="row" style="gap: 8px"><Icon name="node" />面板主机</span>
+        <small class="muted">更新于 {{ time }} · UTC+8</small>
+      </footer>
+    </div>
+    <section v-else class="surface-card" style="padding: 48px; text-align: center">
+      <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 8px">后台概览暂不可用</h2>
+      <p class="muted" style="margin: 0 0 24px">请稍后重试</p>
+      <Button variant="secondary" :loading="fetching" @click="refresh">重新加载</Button>
+    </section>
+  </PageShell>
+</template>
 <style scoped>
-.dashboard-unavailable{padding:36px;text-align:center}.admin-overview{--dashboard-blue:#3988ed;--dashboard-mint:#329d85;padding:4px 10px 16px;display:grid;gap:20px;min-width:0}.dark .admin-overview{--dashboard-blue:#73afff;--dashboard-mint:#75c9b2}
-.admin-overview .surface{border-radius:10px;box-shadow:none}.dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:2px}.dashboard-heading h1{font-size:25px;line-height:1.3;letter-spacing:.02em;margin:0 0 6px;font-weight:650}.dashboard-heading p{margin:0;color:var(--muted);font-size:13px}.dashboard-heading-actions{display:flex;align-items:center;gap:20px}.dashboard-heading-actions time{font-variant-numeric:tabular-nums;font-size:13px}
-.dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.dashboard-stat{display:block;padding:17px 19px 13px;min-width:0;transition:border-color .15s}.dashboard-stat:hover{border-color:var(--el-color-primary)}.dashboard-stat-label{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:550;margin-bottom:10px}.dashboard-stat-label .ui-icon{width:18px;height:18px}.dashboard-stat>strong{display:block;font-size:29px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dashboard-stat>strong small{font-size:23px;font-weight:500}.dashboard-stat-detail{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--muted);font-size:12px;margin-top:5px;min-height:28px}.dashboard-stat-detail>span{display:inline-flex;align-items:center;gap:7px;min-width:0}.dashboard-stat-detail :deep(.dashboard-spark){width:72px;height:28px;flex-shrink:1}
-.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}.healthy{color:var(--dashboard-mint)}.warning,.dashboard-warning{color:var(--el-color-warning,#c88721)}.danger{color:var(--el-color-danger,#d94848)}.muted{color:var(--muted)}
-.dashboard-traffic{padding:18px 20px;min-width:0}.dashboard-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:25px;margin-bottom:12px}.dashboard-card-heading h2{font-size:17px;font-weight:650;line-height:1.4;margin:0}.dashboard-card-heading>a{font-size:12px;color:var(--el-color-primary);white-space:nowrap}.dashboard-period{display:flex;border:1px solid var(--el-border-color);border-radius:6px;overflow:hidden;flex-shrink:0}.dashboard-period button{border:0;background:transparent;color:var(--muted);padding:6px 11px;font-size:12px}.dashboard-period button+button{border-left:1px solid var(--border)}.dashboard-period button.active{background:var(--el-color-primary);color:#fff}
-.dashboard-node-panel{padding:17px 17px 14px;min-width:0}.dashboard-table-scroll{overflow-x:auto}.dashboard-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}.dashboard-table th{background:var(--el-fill-color-light);font-size:12px;font-weight:550;padding:9px 10px}.dashboard-table td{height:38px;padding:7px 10px;border-bottom:1px solid var(--border)}.dashboard-table tbody tr:last-child td{border-bottom:0}.dashboard-table tr:hover td{background:var(--el-color-primary-light-9)}.dashboard-node-name{display:block;max-width:125px;overflow:hidden;text-overflow:ellipsis}.dashboard-node-state{display:inline-flex;align-items:center;gap:6px;font-size:11px}.dashboard-empty{height:130px!important;text-align:center;color:var(--muted)}.dashboard-empty a{color:var(--el-color-primary)}
-.dashboard-host{display:flex;align-items:center;gap:20px;padding:12px 17px;font-size:11px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.dashboard-host-label{display:inline-flex;align-items:center;gap:8px;font-weight:550;font-size:12px}.dashboard-host small{color:var(--muted);font-size:10px;margin-left:auto}@media(min-width:1700px){.admin-overview{padding:5px 18px 20px;gap:22px}.dashboard-stat{padding:19px 22px 15px}.dashboard-traffic{padding:20px 24px}.dashboard-node-panel{padding:20px 20px 16px}.dashboard-table td{height:41px}}
-@media(max-width:1250px){.dashboard-stats{gap:14px}.dashboard-stat{padding:15px 15px 10px}.dashboard-stat>strong{font-size:25px}.dashboard-stat-detail :deep(.dashboard-spark){width:48px}.dashboard-traffic{padding:17px}.dashboard-host{gap:12px}}
-@media(max-width:900px){.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-stat>strong{font-size:28px}.dashboard-stat-detail :deep(.dashboard-spark){width:75px}.dashboard-heading-actions{gap:10px}}
-@media(max-width:600px){.admin-overview{padding:4px 0 12px;gap:15px}.dashboard-heading{gap:10px}.dashboard-heading h1{font-size:21px}.dashboard-heading-actions time{display:none}.dashboard-heading-actions .el-button{padding:6px 10px}.dashboard-stats{gap:10px}.dashboard-stat{padding:13px 12px 9px}.dashboard-stat-label{font-size:12px;gap:7px}.dashboard-stat>strong{font-size:24px}.dashboard-stat>strong small{font-size:19px}.dashboard-stat-detail{font-size:10px}.dashboard-stat-detail :deep(.dashboard-spark){width:40px}.dashboard-traffic{padding:14px 12px}.dashboard-card-heading h2{font-size:16px}.dashboard-period button{font-size:11px;padding:5px 8px}.dashboard-node-panel{padding:14px 12px 10px}.dashboard-table{font-size:11px}.dashboard-table th,.dashboard-table td{padding:9px 8px}.dashboard-host{padding:12px;font-size:10px;gap:10px 14px}.dashboard-host small{margin-left:0;width:100%;padding-top:4px}}
+.admin-overview { display: grid; gap: 32px; min-width: 0; }
+.dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.dashboard-heading h1 { font-size: 24px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
+.dashboard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.dashboard-stat { display: block; padding: 24px; border-radius: var(--r-m); background: var(--surface); transition: background 0.15s; }
+.dashboard-stat:hover { background: var(--hover); }
+.dashboard-stat-label { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: var(--text-2); margin-bottom: 12px; }
+.dashboard-stat-label .ui-icon { width: 20px; height: 20px; }
+.dashboard-stat-label .ui-icon svg { width: 16px; height: 16px; }
+.dashboard-stat > strong { display: block; font-size: 32px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-stat > strong small { font-size: 20px; font-weight: 500; color: var(--text-2); }
+.dashboard-stat-detail { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-2); font-size: 13px; margin-top: 12px; min-height: 28px; }
+.dashboard-stat-detail > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.dot.ok { background: var(--success); }
+.dot.warn { background: #c88721; }
+.dot.bad { background: var(--danger); }
+.dot.off { background: var(--text-2); opacity: 0.5; }
+.surface-card { padding: 32px; border-radius: var(--r-m); background: var(--surface); }
+.dashboard-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.dashboard-card-heading h2 { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.2px; }
+.dashboard-period { display: flex; border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; flex-shrink: 0; }
+.dashboard-period button { border: 0; background: transparent; color: var(--text-2); padding: 8px 16px; font-size: 14px; }
+.dashboard-period button + button { border-left: 1px solid var(--line); }
+.dashboard-period button.active { background: var(--accent); color: var(--accent-contrast); font-weight: 500; }
+.dashboard-host { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-radius: var(--r-m); background: var(--surface); font-size: 13px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.dashboard-host .ui-icon { width: 18px; height: 18px; }
+.dashboard-host .ui-icon svg { width: 15px; height: 15px; }
+.dashboard-host small { margin-left: auto; font-size: 12px; }
+@media (max-width: 1100px) { .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .dashboard-stats { grid-template-columns: 1fr; }
+  .dashboard-heading h1 { font-size: 20px; }
+  .surface-card { padding: 24px 16px; }
+  .dashboard-host small { margin-left: 0; width: 100%; }
+}
 </style>

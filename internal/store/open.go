@@ -61,6 +61,13 @@ func Migrate(ctx context.Context, p *pgxpool.Pool) error {
 		if _, err = tx.Exec(ctx, "ALTER TABLE nodes ADD COLUMN IF NOT EXISTS tunnel_exit_allow_all_ingress boolean NOT NULL DEFAULT false"); err != nil {
 			return err
 		}
+		if _, err = tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS rule_entry_templates (
+ id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id),
+ name text NOT NULL CHECK(length(name) BETWEEN 1 AND 64),
+ entries jsonb NOT NULL DEFAULT '[]', UNIQUE(user_id,name)
+)`); err != nil {
+			return err
+		}
 		return tx.Commit(ctx)
 	}
 	if _, err = tx.Exec(ctx, schema); err != nil {
