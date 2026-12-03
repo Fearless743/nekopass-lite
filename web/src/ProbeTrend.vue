@@ -25,6 +25,6 @@ function tick(value:number){
    <text v-if="!anyData" x="175" y="44" text-anchor="middle">等待采样</text>
    <text :x="percentage?40:76" y="97">{{Math.round(span)}} 秒前</text><text x="310" y="97" text-anchor="end">最近采样</text>
   </svg>
-  <span v-if="error" class="probe-trend-error" :title="error">历史暂不可用，显示当前采样</span>
+  <span v-if="error" class="probe-trend-error" :title="error"></span>
  </div>
 </template>

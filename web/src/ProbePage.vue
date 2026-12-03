@@ -8,7 +8,7 @@ import {useProbeHistory} from './use-probe-history'
 import type {ProbeSeries} from './probe-chart'
 const props=defineProps<{nodes:ProbeNode[]}>()
 const {histories,errors}=useProbeHistory(()=>props.nodes)
-const ioSeries:ProbeSeries[]=[{key:'disk_read',label:'读取',color:'#77b6ff'},{key:'disk_write',label:'写入',color:'#bd9bff'}]
+const ioSeries:ProbeSeries[]=[{key:'disk_read',label:'读取',color:'var(--accent)'},{key:'disk_write',label:'写入',color:'var(--muted)'}]
 const now=ref(Date.now()),clock=setInterval(()=>{now.value=Date.now()},1000)
 onBeforeUnmount(()=>clearInterval(clock))
 const grouped=computed(()=>{const map=new Map<number,{id:number;name:string;nodes:ProbeNode[]}>();for(const n of props.nodes){if(!map.has(n.group_id))map.set(n.group_id,{id:n.group_id,name:n.group_name,nodes:[]});map.get(n.group_id)!.nodes.push(n)}return [...map.values()]})
@@ -27,7 +27,7 @@ function traffic(n:ProbeNode,value?:number){return n.traffic_ready?bytes(Number(
 </script>
 <template>
  <div class="probe-page">
-  <div class="probe-page-heading"><div><h2>节点状态</h2><p class="subtle">查看节点运行状态与实时趋势</p></div><span class="probe-live"><span></span>自动更新</span></div>
+  <div class="probe-page-heading"><div><h2>节点状态</h2></div><span class="probe-live"><span></span>自动更新</span></div>
   <el-empty v-if="!grouped.length" description="当前套餐暂无可查看的节点组"/>
   <section v-for="g in grouped" :key="g.id" class="probe-group">
    <div class="probe-group-heading"><Icon name="folder"/><h3>{{g.name}}</h3><span class="subtle">{{g.nodes.filter(n=>n.online&&n.enabled).length}} / {{g.nodes.length}} 在线</span></div>
