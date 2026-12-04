@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Teleport } from 'vue'
-import ChevronDown from 'reicon-vue/ChevronDown'
-import Check from 'reicon-vue/Check'
+import { ChevronDown, Check } from 'reicon-vue'
 
 export type SelectOption = { value: string | number | boolean; label: string; disabled?: boolean; hint?: string; kind?: string }
 
@@ -15,7 +14,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   placeholder?: string
   column?: boolean
-}>(), { multiple: false, filterable: false, clearable: false, disabled: false, placeholder: '', column: false })
+  error?: boolean
+}>(), { multiple: false, filterable: false, clearable: false, disabled: false, placeholder: '', column: false, error: false })
 
 const emit = defineEmits<{ 'update:modelValue': [value: any]; clear: [] }>()
 
@@ -30,6 +30,7 @@ const selected = computed(() => {
   return hit ? [hit] : []
 })
 const labelText = computed(() => selected.value.map(o => o.label).join('，') || '')
+const multiVal = computed(() => (props.modelValue as any[]) || [])
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return props.options
@@ -78,9 +79,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc, true))
   <div class="select" :class="{ open }" ref="anchor" @keydown="onKey">
     <button
       class="select-trigger"
-      :class="{ placeholder: !labelText }"
+      :class="{ placeholder: !labelText, 'is-error': error }"
       :disabled="disabled"
       :aria-expanded="open"
+      :aria-invalid="error || undefined"
       type="button"
       @click="toggle"
     >
@@ -108,15 +110,15 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc, true))
           v-for="o in filtered"
           :key="String(o.value)"
           class="select-option"
-          :class="{ 'is-selected': multiple ? modelValue?.includes?.(o.value) : modelValue === o.value, 'is-disabled': o.disabled }"
+          :class="{ 'is-selected': multiple ? multiVal.includes(o.value) : modelValue === o.value, 'is-disabled': o.disabled }"
           @click="pick(o)"
         >
-          <slot name="option" :option="o" :selected="multiple ? modelValue?.includes?.(o.value) : modelValue === o.value">
+          <slot name="option" :option="o" :selected="multiple ? multiVal.includes(o.value) : modelValue === o.value">
             <Check v-if="!multiple && modelValue === o.value" />
             <span>{{ o.label }}</span>
             <small v-if="o.hint">{{ o.hint }}</small>
           </slot>
-          <button v-if="multiple && modelValue?.includes?.(o.value)" class="rm" type="button" aria-label="移除" @click="removeValue(o.value, $event)">
+          <button v-if="multiple && multiVal.includes(o.value)" class="rm" type="button" aria-label="移除" @click="removeValue(o.value as string | number, $event)">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 8l8 8m0-8l-8 8" /></svg>
           </button>
         </div>

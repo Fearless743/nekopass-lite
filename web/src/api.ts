@@ -28,7 +28,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   const r = await fetch(`/api/v1/${path}`, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
   const data = await r.json()
   if (!r.ok) {
-    if (r.status === 401 && location.pathname !== '/login') location.assign('/login?next=' + encodeURIComponent(location.pathname + location.search))
+    if (r.status === 401 && path !== 'login' && location.pathname !== '/login') location.assign('/login?next=' + encodeURIComponent(location.pathname + location.search))
     throw new APIError(data.error || `请求失败 (${r.status})`,r.status,typeof data.code==='string'?data.code:'')
   }
   return data

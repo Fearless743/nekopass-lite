@@ -6,7 +6,8 @@ const props = withDefaults(defineProps<{
   precision?: number
   placeholder?: string
   disabled?: boolean
-}>(), { min: -Infinity, max: Infinity, precision: 0, placeholder: '' })
+  error?: boolean
+}>(), { min: -Infinity, max: Infinity, precision: 0, placeholder: '', error: false })
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
 function clamp(v: number) {
   if (Number.isNaN(v)) return null
@@ -25,6 +26,7 @@ function onInput(e: Event) {
     <label v-if="$slots.label"><slot name="label" /></label>
     <input
       class="input"
+      :class="{ 'is-error': error, 'is-disabled': disabled }"
       type="number"
       inputmode="numeric"
       :value="modelValue ?? ''"
@@ -32,6 +34,7 @@ function onInput(e: Event) {
       :min="min"
       :max="max"
       :disabled="disabled"
+      :aria-invalid="error || undefined"
       @input="onInput"
     />
   </div>

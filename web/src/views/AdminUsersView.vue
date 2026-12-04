@@ -67,10 +67,10 @@ async function save() {
       </div>
       <Table :data="paged" :columns="[
         { prop: 'username', label: '用户', minWidth: 150 },
-        { label: '状态', width: 90 },
-        { label: '每节点限速', width: 140 },
-        { label: '消耗额度 / 总额度', minWidth: 200 },
-        { label: '规则上限', width: 100 },
+        { prop: 'status', label: '状态', width: 90 },
+        { prop: 'speed', label: '每节点限速', width: 140 },
+        { prop: 'quota', label: '消耗额度 / 总额度', minWidth: 200 },
+        { prop: 'maxRules', label: '规则上限', width: 100 },
       ]" empty-text="暂无用户">
         <template #cell-username="{ row }">
           <span>{{ row.username }}</span>
@@ -80,14 +80,14 @@ async function save() {
             {{ !row.enabled ? '已禁用' : row.expires_at && new Date(row.expires_at).getTime() <= Date.now() ? '已到期' : '已启用' }}
           </span>
         </template>
-        <template #cell-每节点限速="{ row }">
+        <template #cell-speed="{ row }">
           <span>{{ limitText(row.speed_mbps, 'Mbps') }}</span>
         </template>
-        <template #cell-消耗额度 / 总额度="{ row }">
+        <template #cell-quota="{ row }">
           <span>{{ bytes(row.traffic_bytes) }} / {{ quotaText(row.quota_bytes) }}</span>
           <div class="muted" style="font-size: 13px">实际传输 {{ bytes(row.actual_traffic_bytes ?? row.traffic_bytes) }}</div>
         </template>
-        <template #cell-规则上限="{ row }">
+        <template #cell-maxRules="{ row }">
           <span>{{ limitText(row.max_rules) }}</span>
         </template>
         <template #cell-actions="{ row }">

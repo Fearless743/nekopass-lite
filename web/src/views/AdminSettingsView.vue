@@ -64,7 +64,7 @@ async function copyKey() { try { await copyText(shownKey.value); Message.success
       ]" style="margin-bottom: 32px" />
       <div v-if="activeTab === 'site'" class="form">
         <div class="form-section-title">站点与连接地址</div>
-        <Field label="站点名称"><Input v-model="form.site_name" maxlength="64" /></Field>
+        <Field label="站点名称"><Input v-model="form.site_name" :maxlength="64" /></Field>
         <Field label="面板对外地址">
           <Input v-model="form.panel_url" placeholder="https://panel.example.com" />
           <Button variant="ghost" size="sm" @click="currentAddress">填入当前面板地址</Button>

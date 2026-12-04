@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+
 import { api, type Me } from './api'
+import { Message } from './ui/Message'
 
 export function usePage(load: (me: Me) => Promise<void>, options: { admin?: boolean; interval?: number } = {}) {
  const me = ref<Me | null>(null), loading = ref(true), error = ref(''), busy = ref(false)
@@ -14,7 +15,7 @@ export function usePage(load: (me: Me) => Promise<void>, options: { admin?: bool
   })().finally(()=>{refreshing=undefined})
   return refreshing
  }
- async function run(task: () => Promise<void>) { busy.value = true; try { await task() } catch (e) { ElMessage.error((e as Error).message) } finally { busy.value = false } }
+ async function run(task: () => Promise<void>) { busy.value = true; try { await task() } catch (e) { Message.error((e as Error).message) } finally { busy.value = false } }
  onMounted(async () => { try { me.value = await api<Me>('me'); if (options.admin && !me.value.is_admin) { location.replace('/'); return }; await refresh() } catch (e) { error.value = (e as Error).message } finally { loading.value = false }; if (options.interval&&!disposed) timer = setInterval(() => { if (!document.hidden&&!refreshing) void refresh() }, options.interval) })
  onUnmounted(() => { disposed=true; if (timer) clearInterval(timer) })
  return { me, loading, error, busy, refresh, run }

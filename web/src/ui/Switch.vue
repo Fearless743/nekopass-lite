@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ modelValue: boolean; disabled?: boolean }>()
+defineProps<{ modelValue: boolean | undefined; disabled?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [v: boolean] }>()
 </script>
 <template>

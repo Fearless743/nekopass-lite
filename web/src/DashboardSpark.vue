@@ -4,5 +4,5 @@ import {dashboardSpark} from './dashboard-chart'
 const props=withDefaults(defineProps<{values:ReadonlyArray<number|null>;color?:string;percentage?:boolean;label?:string}>(),{color:'var(--accent)',percentage:false,label:'最近采样趋势'})
 const plot=computed(()=>dashboardSpark(props.values,props.percentage))
 </script>
-<template><svg class="dashboard-spark" viewBox="0 0 80 30" role="img" :aria-label="label"><path v-if="plot.line" :d="plot.line" fill="none" :stroke="color" stroke-width="1.6" stroke-linejoin="round"/><circle v-if="plot.last" :cx="plot.last[0]" :cy="plot.last[1]" r="1.6" :fill="color"/></svg></template>
+<template><svg class="dashboard-spark" viewBox="0 0 80 30" role="img" :aria-label="label"><path v-if="!plot.line" d="M2 15H78" fill="none" :stroke="color" stroke-width="1.6" stroke-dasharray="2 4" stroke-linecap="round" opacity=".3"/><path v-if="plot.line" :d="plot.line" fill="none" :stroke="color" stroke-width="1.6" stroke-linejoin="round"/><circle v-if="plot.last" :cx="plot.last[0]" :cy="plot.last[1]" r="1.6" :fill="color"/></svg></template>
 <style scoped>.dashboard-spark{display:block;width:80px;height:30px;flex-shrink:0;overflow:visible}</style>

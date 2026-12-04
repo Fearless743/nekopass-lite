@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ChevronLeft from 'reicon-vue/ChevronLeft'
-import ChevronRight from 'reicon-vue/ChevronRight'
+import { ChevronLeft, ChevronRight } from 'reicon-vue'
+
 
 const props = defineProps<{
   total: number

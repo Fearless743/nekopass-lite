@@ -70,7 +70,7 @@ async function remove(n: Notice) {
     </section>
     <Dialog v-model="dialog" :title="id ? '编辑公告' : '添加公告'" :width="700">
       <div class="form">
-        <Field label="标题"><Input v-model="form.title" maxlength="128" /></Field>
+        <Field label="标题"><Input v-model="form.title" :maxlength="128" /></Field>
         <Field label="正文"><Input v-model="form.content" type="textarea" :rows="12" placeholder="纯文本，支持换行" /></Field>
         <div class="form-grid">
           <Field label="排序"><InputNumber v-model="form.sort_order" :min="-1000000" :max="1000000" /></Field>

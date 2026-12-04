@@ -90,7 +90,7 @@ async function remove(entry: Entry) {
       </template>
       <form v-else @submit.prevent="save">
         <div class="form-grid">
-          <Field label="名称"><Input v-model="form.name" maxlength="64" /></Field>
+          <Field label="名称"><Input v-model="form.name" :maxlength="64" /></Field>
           <Field label="共享监听端口"><Input v-model.number="form.port" type="number" min="1" max="65535" /></Field>
           <Field label="启用"><Switch v-model="form.enabled" /></Field>
         </div>

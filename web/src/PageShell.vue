@@ -23,7 +23,7 @@ const adminLinks = [
 ]
 const allowed = computed(() => !!props.me && (!props.admin || props.me.is_admin))
 const links = computed(() => props.admin ? (allowed.value ? adminLinks : []) : userLinks)
-async async function logout() { try { await api('logout', 'POST', {}); location.assign('/login') } catch (e) { console.error(e) } }
+async function logout() { try { await api('logout', 'POST', {}); location.assign('/login') } catch (e) { console.error(e) } }
 function retry() { location.reload() }
 </script>
 <template>

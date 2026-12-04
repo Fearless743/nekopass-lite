@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import ChevronRight from 'reicon-vue/ChevronRight'
+import { ChevronRight } from 'reicon-vue'
+
 const props = defineProps<{ title: string; name?: string }>()
-const model = defineModel<string[]>({ default: [] })
 const open = ref(false)
-function toggle() {
-  open.value = !open.value
-  if (open.value && props.name && !model.value.includes(props.name)) model.value = [...model.value, props.name]
-  if (!open.value && props.name) model.value = model.value.filter(n => n !== props.name)
-}
+function toggle() { open.value = !open.value }
 </script>
 <template>
   <div class="collapse" :class="{ open }">

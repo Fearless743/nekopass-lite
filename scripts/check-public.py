@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 
 ROOT_FILES = {'.gitignore', '.gitattributes', '.dockerignore', 'Dockerfile',
-              'README.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE',
+              'README.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE', 'DESIGN.md',
               'go.mod', 'go.sum', 'sqlc.yaml', '开发指南.md'}
 # Extensionless build/config files are source, not runtime state.
 SOURCE_NAMES = {'Dockerfile', 'Containerfile', 'Caddyfile'}

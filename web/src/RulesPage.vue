@@ -76,8 +76,9 @@ async function saveAsTemplate() {
   if (!rows.length) { Message.warning('请先选择入口节点'); return }
   if (new Set(rows.map(r => r.node_id)).size !== rows.length) { Message.warning('入口节点不能重复'); return }
   try {
-    const { value } = await prompt('模板名称', '保存为入口模板', { confirmText: '保存' })
-    await action(async () => { await api('rule-entry-templates', 'POST', { name: value, entries: rows.map(r => ({ node_id: r.node_id, ...splitEgress(r.egress) })) }); await loadTemplates(); Message.success('已保存为入口模板') })
+    const result = await prompt('模板名称', '保存为入口模板', { confirmText: '保存' })
+    if (!result) return
+    await action(async () => { await api('rule-entry-templates', 'POST', { name: result.value, entries: rows.map(r => ({ node_id: r.node_id, ...splitEgress(r.egress) })) }); await loadTemplates(); Message.success('已保存为入口模板') })
   } catch { /* cancelled */ }
 }
 const portIntersection = computed(() => {
@@ -134,7 +135,7 @@ const filtered = computed(() => {
   if (sortOrder.value && ['name', 'node_name', 'traffic_bytes'].includes(sortKey.value)) { const key = sortKey.value as 'name' | 'node_name' | 'traffic_bytes'; rows.sort((a, b) => (key === 'traffic_bytes' ? Number(a[key]) - Number(b[key]) : String(a[key]).localeCompare(String(b[key]))) * (sortOrder.value === 'ascending' ? 1 : -1)) }
   return rows
 })
-function sortChanged(v: { prop: string; order: string }) { sortKey.value = v.prop; sortOrder.value = v.order }
+function sortChanged(v: { prop: string; order: string | null }) { sortKey.value = v.prop || ''; sortOrder.value = v.order || '' }
 function filterChanged(v: Record<string, string[]>) { statusFilter.value = v.status || [] }
 const paged = computed(() => filtered.value.slice((page.value - 1) * rowsPerPage.value, page.value * rowsPerPage.value))
 const policy = computed(() => props.managedUser || props.users.find(u => u.id === actorID.value))
@@ -240,8 +241,9 @@ function showBatchGroup() { if (!selected.value.length) { Message.warning('请�
 async function saveBatchGroup() { const ok = await batch('group', undefined, { group_id: batchValue.value }); if (ok) batchDialog.value = false }
 async function rename(r: Rule) {
   try {
-    const { value } = await prompt('规则名称', '重命名规则', { defaultValue: r.name, confirmText: '保存' })
-    await action(async () => { await api(`rules/${r.id}`, 'PUT', { ...inputOf(r), name: value }); await refresh() })
+    const result = await prompt('规则名称', '重命名规则', { defaultValue: r.name, confirmText: '保存' })
+    if (!result) return
+    await action(async () => { await api(`rules/${r.id}`, 'PUT', { ...inputOf(r), name: result.value }); await refresh() })
   } catch { /* cancelled */ }
 }
 async function copyAddress(r: Rule) {
@@ -251,8 +253,9 @@ async function copyAddress(r: Rule) {
 async function addGroup() { await action(async () => { await api('rule-groups', 'POST', groupForm); groupForm.name = ''; await loadGroups() }) }
 async function renameGroup(g: Group) {
   try {
-    const { value } = await prompt('分组名称', '修改分组', { defaultValue: g.name, confirmText: '保存' })
-    await action(async () => { await api(`rule-groups/${g.id}`, 'PUT', { name: value, user_id: g.user_id }); await loadGroups(); emit('refresh') })
+    const result = await prompt('分组名称', '修改分组', { defaultValue: g.name, confirmText: '保存' })
+    if (!result) return
+    await action(async () => { await api(`rule-groups/${g.id}`, 'PUT', { name: result.value, user_id: g.user_id }); await loadGroups(); emit('refresh') })
   } catch { /* cancelled */ }
 }
 async function deleteGroup(g: Group) {
@@ -378,6 +381,9 @@ async function showStats(r?: Rule) {
           <button class="icon-btn" title="删除规则" aria-label="删除规则" @click="batch('delete', [row.id])"><Icon name="delete" /></button>
         </div>
       </template>
+      <template #empty-action>
+        <Button variant="primary" size="sm" @click="edit()"><Icon name="add" />添加规则</Button>
+      </template>
     </Table>
     <Pagination v-model:current-page="page" v-model:page-size="rowsPerPage" :total="filtered.length" :show-sizes="true" />
   </section>
@@ -391,10 +397,10 @@ async function showStats(r?: Rule) {
             { value: 'udp', label: 'UDP', disabled: !udpIngressAllowed(form.node_id) },
           ]" />
         </Field>
-        <Field label="名称"><Input v-model="form.name" maxlength="128" /></Field>
+        <Field label="名称"><Input v-model="form.name" :maxlength="128" /></Field>
         <Field label="入口（可多选，共用监听端口）">
           <div class="row" style="gap: 8px; margin-bottom: 12px">
-            <Select v-model="selectedTemplateID || undefined" @update:model-value="applyTemplate($event as number)" placeholder="一键应用入口模板" style="flex: 1">
+            <Select :model-value="selectedTemplateID || undefined" :options="entryTemplates.map(t => ({ value: t.id, label: t.name }))" @update:model-value="selectedTemplateID = $event as number" placeholder="一键应用入口模板" style="flex: 1">
               <template #trigger="{ label }"><span>{{ label || '一键应用入口模板' }}</span></template>
               <template #option="{ option }"><span>{{ option.label }}</span></template>
             </Select>
@@ -403,7 +409,7 @@ async function showStats(r?: Rule) {
           </div>
           <div class="entry-rows">
             <div v-for="(row, i) in entryRows" :key="i" class="entry-row">
-              <Select :model-value="row.node_id || undefined" @update:model-value="selectRowIngress(i, $event as number)" placeholder="请选择入口节点" style="flex: 1">
+              <Select :model-value="row.node_id || undefined" :options="eligibleNodes.map(n => ({ value: n.id, label: n.name }))" @update:model-value="selectRowIngress(i, $event as number)" placeholder="请选择入口节点" style="flex: 1">
                 <template #option="{ option }">
                   <span>{{ option.label }}</span>
                   <small v-if="form.protocol === 'udp' && !udpIngressAllowed(option.value as number)">（禁止新增 UDP 入站）</small>
@@ -423,7 +429,7 @@ async function showStats(r?: Rule) {
         </Field>
         <template v-if="inboundMode === 'tls'">
           <Field label="共享 TLS 入口">
-            <Select v-model="form.tls_inbound_id" placeholder="请选择共享入口">
+            <Select v-model="form.tls_inbound_id" :options="availableInbounds.map(e => ({ value: e.id, label: e.name + ' · ' + e.port }))" placeholder="请选择共享入口">
               <template #option="{ option }"><span>{{ option.label }}</span></template>
             </Select>
           </Field>
@@ -471,16 +477,16 @@ async function showStats(r?: Rule) {
           </Field>
         </Collapse>
       </div>
-      <template #footer>
-        <Button variant="secondary" @click="ruleDialog = false">取消</Button>
-        <Button type="submit" variant="primary" :loading="busy">确定</Button>
-      </template>
     </form>
+    <template #footer>
+      <Button variant="secondary" @click="ruleDialog = false">取消</Button>
+      <Button variant="primary" :loading="busy" @click="save">确定</Button>
+    </template>
   </Dialog>
 
   <Dialog v-model="groupDialog" title="管理分组" :width="540">
     <div class="row" style="gap: 12px">
-      <Input v-model="groupForm.name" placeholder="分组名称" maxlength="64" style="flex: 1" />
+      <Input v-model="groupForm.name" placeholder="分组名称" :maxlength="64" style="flex: 1" />
       <Button variant="primary" :loading="busy" @click="addGroup">添加</Button>
     </div>
     <Table :data="groups.filter(g => g.user_id === actorID)" :columns="[
@@ -499,13 +505,13 @@ async function showStats(r?: Rule) {
   <Dialog v-model="importDialog" title="批量导入规则" :width="620">
     <p class="muted" style="margin: 0">支持 nyanpass 逐行 JSON 和 Nekopass 完整备份。最多 500 条；失败时整批回滚。</p>
     <input type="file" accept="application/json,application/x-ndjson,text/plain,.json,.jsonl,.ndjson,.txt" @change="fileImport" style="margin-top: 16px" />
-    <Input v-model="importText" type="textarea" :rows="8" placeholder='{"dest":["example.com:443"],"listen_port":9122,"name":"示例","proxy_protocol":3}' style="margin-top: 16px" class="mono" style="font-size: 13px" />
+    <Input v-model="importText" type="textarea" :rows="8" placeholder='{"dest":["example.com:443"],"listen_port":9122,"name":"示例","proxy_protocol":3}' style="margin-top: 16px; font-size: 13px" class="mono" />
     <p v-if="importPreview.data" class="muted" style="margin: 12px 0 0; font-size: 13px">已识别 {{ importPreview.data.format === 'nyanpass' ? 'nyanpass' : 'Nekopass' }} 格式，共 {{ importPreview.data.rules.length }} 条。</p>
     <p v-else-if="importText.trim()" class="danger-text" style="margin: 12px 0 0; font-size: 13px">{{ importPreview.error }}</p>
     <form v-if="importPreview.data?.format === 'nyanpass'" @submit.prevent="doImport" style="margin-top: 16px">
       <div class="form">
         <Field label="入口">
-          <Select :model-value="importNodeID || undefined" @update:model-value="selectImportIngress($event as number)" placeholder="请选择入口节点">
+          <Select :model-value="importNodeID || undefined" :options="importIngressNodes.map(n => ({ value: n.id, label: n.name }))" @update:model-value="selectImportIngress($event as number)" placeholder="请选择入口节点">
             <template #option="{ option }"><span>{{ option.label }}</span></template>
           </Select>
         </Field>

@@ -175,7 +175,7 @@ async function remove(kind: 'nodes' | 'node-groups', id: number) {
   <Dialog v-model="nodeDialog" :title="editID ? '编辑节点' : '添加节点'" :width="720">
     <div class="form">
       <div class="form-grid">
-        <Field label="节点名称"><Input v-model="nodeForm.name" maxlength="80" /></Field>
+        <Field label="节点名称"><Input v-model="nodeForm.name" :maxlength="80" /></Field>
         <Field label="公网 IP / 域名"><Input v-model="nodeForm.public_address" placeholder="用于转发入口地址" /></Field>
       </div>
       <Field label="节点密钥">

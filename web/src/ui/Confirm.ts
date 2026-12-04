@@ -24,11 +24,11 @@ export function confirm(message: string, title = '确认操作', opts: { confirm
 }
 
 export function prompt(message: string, title = '输入', opts: { defaultValue?: string; confirmText?: string; cancelText?: string; placeholder?: string } = {}) {
-  return new Promise<string | null>(resolve => {
+  return new Promise<{ value: string } | null>(resolve => {
     const app = createApp(defineComponent({
       setup() {
         const value = ref(opts.defaultValue || '')
-        const close = (v: string | null) => { resolve(v); app.unmount(); el.remove() }
+        const close = (v: { value: string } | null) => { resolve(v); app.unmount(); el.remove() }
         return () => h(Dialog, { title, modelValue: true, width: 440 }, {
           default: () => h('div', { style: 'display:flex;flex-direction:column;gap:16px' }, [
             h('p', { style: 'margin:0;font-size:16px;line-height:1.7' }, message),
@@ -36,12 +36,12 @@ export function prompt(message: string, title = '输入', opts: { defaultValue?:
               modelValue: value.value,
               'onUpdate:modelValue': (v: string) => { value.value = v },
               placeholder: opts.placeholder || '',
-              onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') close(value.value.trim() || null) },
+              onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') close({ value: value.value.trim() || '' }) },
             }),
           ]),
           footer: () => h('div', { style: 'display:flex;justify-content:flex-end;gap:12px' }, [
             h(Button, { variant: 'secondary', onClick: () => close(null) }, () => opts.cancelText || '取消'),
-            h(Button, { variant: 'primary', onClick: () => close(value.value.trim() || null) }, () => opts.confirmText || '确定'),
+            h(Button, { variant: 'primary', onClick: () => close({ value: value.value.trim() }) }, () => opts.confirmText || '确定'),
           ]),
         })
       },

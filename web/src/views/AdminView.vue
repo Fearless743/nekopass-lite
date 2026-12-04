@@ -71,7 +71,7 @@ function changePeriod(value: DashboardPeriod) { if (period.value === value) retu
             <button v-for="item in ([['24h', '24 小时'], ['7d', '7 天'], ['30d', '30 天']] as const)" :key="item[0]" :class="{ active: period === item[0] }" :aria-pressed="period === item[0]" @click="changePeriod(item[0])">{{ item[1] }}</button>
           </div>
         </div>
-        <DashboardTraffic :points="data.range === period ? trafficPoints : []" :period="period" unit="bytes" :total="stats.today_traffic" :at="Date.parse(data.generated_at) / 1000" />
+        <DashboardTraffic :points="data.range === period ? trafficPoints : []" :period="period" unit="bytes" total :at="Date.parse(data.generated_at) / 1000" />
       </section>
       <section class="surface-card">
         <div class="dashboard-card-heading">

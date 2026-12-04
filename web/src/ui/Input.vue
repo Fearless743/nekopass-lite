@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import Eye from 'reicon-vue/Eye'
-import EyeOff from 'reicon-vue/EyeOff'
+import { Eye, EyeOff } from 'reicon-vue'
 
 const props = withDefaults(defineProps<{
-  modelValue: string | number
+  modelValue: string | number | undefined | null
   type?: string
   placeholder?: string
   rows?: number
   clearable?: boolean
   showPassword?: boolean
   disabled?: boolean
+  error?: boolean
   maxlength?: number
   unit?: string
   append?: string
-}>(), { type: 'text', rows: 4, clearable: false, showPassword: false, disabled: false })
+  autocomplete?: string
+}>(), { type: 'text', rows: 4, clearable: false, showPassword: false, disabled: false, error: false })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; clear: [] }>()
 const shown = ref(props.type !== 'password')
@@ -30,23 +31,26 @@ function onClear() { emit('update:modelValue', ''); emit('clear') }
         <textarea
           v-if="type === 'textarea'"
           class="input"
-          :class="{ tall: rows >= 8 }"
+          :class="{ tall: rows >= 8, 'is-error': error, 'is-disabled': disabled }"
           :value="modelValue"
           :rows="rows"
           :placeholder="placeholder"
           :maxlength="maxlength"
           :disabled="disabled"
+          :aria-invalid="error || undefined"
           @input="onInput"
         />
         <input
           v-else
           class="input"
+          :class="{ 'is-error': error, 'is-disabled': disabled }"
           :type="showPassword && shown ? 'text' : type"
           :value="modelValue"
           :placeholder="placeholder"
           :maxlength="maxlength"
           :disabled="disabled"
-          autocomplete="off"
+          :aria-invalid="error || undefined"
+          :autocomplete="autocomplete || 'off'"
           @input="onInput"
         />
         <span v-if="append" class="input-group__append">{{ append }}</span>

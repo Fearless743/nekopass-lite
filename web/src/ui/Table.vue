@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import ChevronDown from 'reicon-vue/ChevronDown'
-import ChevronUp from 'reicon-vue/ChevronUp'
+import { ChevronDown, ChevronUp } from 'reicon-vue'
+import Icon from '../Icon.vue'
 
 export type TableColumn = {
   prop?: string
-  label: string
+  label?: string
   width?: number | string
   minWidth?: number | string
   sortable?: boolean
   type?: 'selection'
+  action?: boolean
   filters?: { text: string; value: string }[]
   filterMethod?: (row: any, filterValue: string) => boolean
 }
@@ -33,7 +34,7 @@ const activeFilters = ref<Record<string, string[]>>({})
 
 const allColumns = computed(() => props.columns.some(c => c.type === 'selection')
   ? props.columns
-  : [...props.columns, { label: '操作', width: 120 } as TableColumn])
+  : [...props.columns, { label: '操作', width: 120, action: true } as TableColumn])
 
 function toggleAll(e: Event) {
   const on = (e.target as HTMLInputElement).checked
@@ -82,7 +83,7 @@ function toggleFilter(col: TableColumn, value: string, e: Event) {
             v-for="col in allColumns"
             :key="col.label + (col.prop || '')"
             :style="{ width: col.width ? `${col.width}px` : undefined, minWidth: col.minWidth ? `${col.minWidth}px` : undefined }"
-            :class="{ sortable: col.sortable }"
+            :class="{ sortable: col.sortable, 'col-sticky': col.action }"
             @click="sortBy(col)"
           >
             <span>{{ col.label }}</span>
@@ -109,7 +110,7 @@ function toggleFilter(col: TableColumn, value: string, e: Event) {
           <td v-if="allColumns.some(c => c.type === 'selection')">
             <input type="checkbox" :checked="checked.includes(row)" @change="toggleRow(row, $event)" />
           </td>
-          <td v-for="col in allColumns" :key="col.label + (col.prop || '')">
+          <td v-for="col in allColumns" :key="col.label + (col.prop || '')" :class="{ 'col-sticky': col.action }">
             <slot v-if="col.type !== 'selection' && $slots[`cell-${col.prop}`]" :name="`cell-${col.prop}`" :row="row" :column="col" />
             <span v-else-if="col.type !== 'selection' && col.label === '操作'">
               <slot name="cell-actions" :row="row" />
@@ -118,7 +119,11 @@ function toggleFilter(col: TableColumn, value: string, e: Event) {
           </td>
         </tr>
         <tr v-if="!visibleData.length">
-          <td :colspan="allColumns.length + (allColumns.some(c => c.type === 'selection') ? 1 : 0)" class="tbl-empty">{{ emptyText }}</td>
+          <td :colspan="allColumns.length + (allColumns.some(c => c.type === 'selection') ? 1 : 0)" class="tbl-empty">
+            <div class="empty-icon"><Icon name="list" /></div>
+            <p class="empty-text">{{ emptyText }}</p>
+            <div v-if="$slots['empty-action']" class="empty-action"><slot name="empty-action" /></div>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -133,4 +138,9 @@ function toggleFilter(col: TableColumn, value: string, e: Event) {
 .filter-menu { position: absolute; margin-top: 4px; padding: 8px; border-radius: var(--r-s); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; z-index: 30; }
 .filter-item { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
 th { position: relative; }
+.tbl-empty { padding: 64px 16px; }
+.empty-icon { width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; color: var(--text-2); }
+.empty-icon .ui-icon { width: 24px; height: 24px; }
+.empty-text { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.empty-action { margin-top: 20px; display: flex; justify-content: center; gap: 12px; }
 </style>

@@ -80,7 +80,7 @@ function submit() {
         <Field v-if="!hasSharedTLS" label="入口与出口（可多入口，不改则保持原值）">
           <div class="entry-rows">
             <div v-for="(row, i) in entryRows" :key="i" class="entry-row">
-              <Select :model-value="row.node_id || undefined" @update:model-value="selectRowIngress(i, $event as number)" placeholder="请选择入口节点" style="flex: 1">
+              <Select :model-value="row.node_id || undefined" :options="ingressNodes.map(n => ({ value: n.id, label: n.name }))" @update:model-value="selectRowIngress(i, $event as number)" placeholder="请选择入口节点" style="flex: 1">
                 <template #option="{ option }">
                   <span>{{ option.label }}</span>
                   <small v-if="!rowIngressAllowed(option.value as number)">（禁止新增 UDP 入站）</small>

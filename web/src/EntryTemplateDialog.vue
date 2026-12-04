@@ -93,11 +93,11 @@ async function remove(t: EntryTemplate) {
     </template>
     <template v-else>
       <div class="form">
-        <Field label="模板名称"><Input v-model="draft.name" maxlength="64" placeholder="给这组入口 / 出口起个名字" /></Field>
+        <Field label="模板名称"><Input v-model="draft.name" :maxlength="64" placeholder="给这组入口 / 出口起个名字" /></Field>
         <Field label="入口与出口（最多 16 行，共用同一监听端口）">
           <div class="entry-rows">
             <div v-for="(row, i) in draft.rows" :key="i" class="entry-row">
-              <Select :model-value="row.node_id || 0" @update:model-value="selectIngress(row, $event as number)" placeholder="请选择入口节点" style="flex: 1">
+              <Select :model-value="row.node_id || 0" :options="ingressNodes.map(n => ({ value: n.id, label: n.name }))" @update:model-value="selectIngress(row, $event as number)" placeholder="请选择入口节点" style="flex: 1">
                 <template #option="{ option }"><span>{{ option.label }}</span></template>
               </Select>
               <EgressSelect :model-value="row.egress" @update:model-value="row.egress = $event" :options="rowChoices(row)" :disabled="!row.node_id" />

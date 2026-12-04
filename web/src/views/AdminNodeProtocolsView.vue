@@ -50,7 +50,7 @@ function securitySaved(config: NodeSecurityInput) { applyNodeSecurity(nodeForm, 
         <strong>节点连接配置</strong>
         <Button variant="primary" :loading="busy" @click="save">保存并下发</Button>
       </div>
-      <NodeConnectionFields :form="nodeForm" :nodes="nodes" :node-id="editID" @edit-transport="protocolDialog = true" @edit-security="securityDialog = true" />
+      <NodeConnectionFields :form="nodeForm" :nodes="nodes" :nodeID="editID" @edit-transport="protocolDialog = true" @edit-security="securityDialog = true" />
     </section>
     <NodeSecurityDialog v-model="securityDialog" :initial="nodeForm" @saved="securitySaved" />
     <NodeProtocolsDialog v-model="protocolDialog" :initial="nodeForm" @saved="protocolsSaved" />

@@ -2,11 +2,12 @@ import { createApp, h, defineComponent } from 'vue'
 import type { Component } from 'vue'
 
 type ToastType = 'success' | 'error' | 'warning' | 'info'
+import { Check, X, Help } from 'reicon-vue'
 const ICONS: Record<ToastType, Component> = {
-  success: (await import('reicon-vue/Check')).default,
-  error: (await import('reicon-vue/X')).default,
-  warning: (await import('reicon-vue/Help')).default,
-  info: (await import('reicon-vue/Help')).default,
+  success: Check,
+  error: X,
+  warning: Help,
+  info: Help,
 }
 
 const ToastEl = defineComponent({
@@ -15,7 +16,7 @@ const ToastEl = defineComponent({
   emits: ['close'],
   setup(p, { emit }) {
     return () => h('div', { class: ['toast', `toast--${p.type}`], onClick: () => emit('close') }, [
-      h(ICONS[p.type]),
+      h(ICONS[p.type!]),
       h('span', p.text),
     ])
   },
