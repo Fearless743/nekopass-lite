@@ -34,14 +34,18 @@ const rowsPerPage = ref(20)
 const originDefaults = () => ({ enabled: false, server_name: '', root_ca: '', alpn: [] as string[] })
 const blank = (): RuleInput => ({ tls_inbound_id: 0, sni_names: [], tls_alpn: [], origin_tls: originDefaults(), protocol: 'tcp', user_id: actorID.value, node_id: 0, egress_node_id: 0, egress_group_id: 0, name: '', group_id: 0, listen_port: 0, targets: [], balance: 'random', speed_mbps: 0, ip_limit: 0, connection_limit: 0, proxy_accept: 'off', proxy_send: 'off', proxy_trusted_cidrs: [], enabled: true })
 const form = reactive<RuleInput>(blank())
-const inboundChoices = ref<TLSInboundChoice[]>([]), inboundMode = ref('plain'), sniText = ref(''), originALPN = ref('')
+const inboundChoices = ref<TLSInboundChoice[]>([]), inboundMode = ref('plain'), sniText = ref(''), originALPN = ref(''), plainPort = ref(0)
 const availableInbounds = computed(() => inboundChoices.value.filter(v => v.node_id === form.node_id))
 const selectedInbound = computed(() => availableInbounds.value.find(v => v.id === form.tls_inbound_id))
 async function loadInbounds() { inboundChoices.value = await api<TLSInboundChoice[]>('tls-inbounds') || [] }
 function selectInboundMode(value: string) {
+  if (value === inboundMode.value) return
+  if (inboundMode.value !== 'tls') plainPort.value = form.listen_port
   inboundMode.value = value
   form.tls_inbound_id = value === 'tls' ? availableInbounds.value[0]?.id || 0 : 0
   if (value === 'tls') { form.listen_port = 0; form.proxy_accept = 'off'; form.origin_tls = originDefaults(); form.tls_alpn = [] }
+  // Switching back keeps the port the rule had before it was turned into a shared TLS rule.
+  else form.listen_port = plainPort.value || 0
 }
 
 const exportDialog = ref(false), exportFormat = ref('nyanpass'), exportRows = ref<RuleInput[]>([])
@@ -186,6 +190,7 @@ function edit(r?: Rule, copy = false) {
   proxyVersions.proxy_accept = form.proxy_accept === 'auto' ? 'auto' : form.proxy_accept === 'v2' ? 'v2' : 'v1'
   proxyVersions.proxy_send = form.proxy_send === 'v2' ? 'v2' : 'v1'
   if (copy) { form.listen_port = 0; form.sni_names = []; form.name += ' 副本' }
+  plainPort.value = form.tls_inbound_id ? 0 : form.listen_port
   inboundMode.value = form.tls_inbound_id ? 'tls' : 'plain'
   sniText.value = (form.sni_names || []).join('\n')
   originALPN.value = (form.origin_tls?.alpn || []).join('\n')

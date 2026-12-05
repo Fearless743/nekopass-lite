@@ -6,6 +6,7 @@ import { egressChoices, egressValue, splitEgress } from './egress-options'
 import type { RuleEgressGroup } from './api'
 import type { Rule, RuleNode, RuleBatchPatch } from './api'
 import { Message } from './ui/Message'
+import { confirm } from './ui/Confirm'
 import Dialog from './ui/Dialog.vue'
 import Button from './ui/Button.vue'
 import Field from './ui/Field.vue'
@@ -23,17 +24,26 @@ const emit = defineEmits<{
 const form = reactive<RuleBatchPatch>({})
 const advanced = ref<string[]>([])
 const entryRows = ref<EntryRow[]>([])
+const prefillable = ref(true)
 let initialEntries = ''
+let initialIngress = ''
 function clearField(key: keyof RuleBatchPatch) { delete form[key] }
 function entriesOf(r: Rule) { return r.entries?.length ? r.entries.map(e => ({ node_id: e.node_id, egress_node_id: e.egress_node_id || 0, egress_group_id: e.egress_group_id || 0 })) : [{ node_id: r.node_id, egress_node_id: r.egress_node_id || 0, egress_group_id: r.egress_group_id || 0 }] }
 const ruleNodeIDs = (r: Rule) => entriesOf(r).map(e => e.node_id)
 function rowKey(rows: EntryRow[]) { return JSON.stringify(rows.filter(r => r.node_id).map(r => ({ node_id: r.node_id, ...splitEgress(r.egress) })).sort((a, b) => a.node_id - b.node_id || a.egress_group_id - b.egress_group_id || a.egress_node_id - b.egress_node_id)) }
+// Only ingress nodes decide whether ports are reallocated, so prefill when the
+// ingress set matches even if the exits differ. Otherwise rules that only need
+// an exit change are shown an empty row, and re-entering the entries collapses
+// multi-entry rules and reallocates their listen port.
+function ingressKey(rows: EntryRow[]) { return JSON.stringify([...new Set(rows.filter(r => r.node_id).map(r => r.node_id))].sort((a, b) => a - b)) }
 function resetEntries() {
-  const sets = props.rules.map(r => rowKey(entriesOf(r).map(e => ({ node_id: e.node_id, egress: egressValue(e.egress_node_id, e.egress_group_id) }))))
-  entryRows.value = sets.length && sets.every(v => v === sets[0])
+  const sets = props.rules.map(r => ingressKey(entriesOf(r).map(e => ({ node_id: e.node_id, egress: egressValue(e.egress_node_id, e.egress_group_id) }))))
+  prefillable.value = !!sets.length && sets.every(v => v === sets[0])
+  entryRows.value = prefillable.value
     ? entriesOf(props.rules[0]).map(e => ({ node_id: e.node_id, egress: egressValue(e.egress_node_id, e.egress_group_id) }))
     : [{ node_id: 0, egress: 'node:0' }]
   initialEntries = rowKey(entryRows.value)
+  initialIngress = prefillable.value ? sets[0] : ''
 }
 watch(() => props.modelValue, open => { if (open) { for (const key of Object.keys(form) as (keyof RuleBatchPatch)[]) delete form[key]; advanced.value = []; resetEntries() } })
 const hasSharedTLS = computed(() => props.rules.some(r => !!r.tls_inbound_id))
@@ -55,14 +65,21 @@ function setRowEgress(i: number, v: string) { if (v) entryRows.value[i].egress =
 function selectRowIngress(i: number, id: number | undefined) { const row = entryRows.value[i]; row.node_id = id || 0; if (!row.node_id) { row.egress = 'node:0'; return } if (!rowExitChoices(i).some(o => o.value === row.egress)) row.egress = rowExitChoices(i)[0]?.value || 'node:0' }
 function addEntry() { if (entryRows.value.length < 16) entryRows.value.push({ node_id: 0, egress: 'node:0' }) }
 function removeEntry(i: number) { entryRows.value.splice(i, 1); if (!entryRows.value.length) entryRows.value.push({ node_id: 0, egress: 'node:0' }) }
-function submit() {
+async function submit() {
   if (props.busy) return
   const patch: RuleBatchPatch = {}
   if (!hasSharedTLS.value) {
     const rows = entryRows.value.filter(r => r.node_id)
     if (new Set(rows.map(r => r.node_id)).size !== rows.length) { Message.warning('入口节点不能重复'); return }
     if (rows.some(r => !rowIngressAllowed(r.node_id))) { Message.warning('所选入口禁止创建新的 UDP 入站规则'); return }
-    if (rows.length && rowKey(rows) !== initialEntries) patch.entries = rows.map(r => ({ node_id: r.node_id, ...splitEgress(r.egress) }))
+    if (rows.length && rowKey(rows) !== initialEntries) {
+      // Changing the ingress set reallocates the listen port on every selected rule.
+      if (!prefillable.value || ingressKey(rows) !== initialIngress) {
+        const ok = await confirm('入口节点集合已变化，保存后会重新分配监听端口。仅修改出口时请保持入口不变。是否继续？', '确认修改入口', { confirmText: '继续' })
+        if (!ok) return
+      }
+      patch.entries = rows.map(r => ({ node_id: r.node_id, ...splitEgress(r.egress) }))
+    }
   } else if (selectedEgress.value) { const x = splitEgress(selectedEgress.value); patch.egress_node_id = x.egress_node_id; patch.egress_group_id = x.egress_group_id }
   for (const key of ['listen_port', 'balance', 'proxy_accept_enabled', 'proxy_send_enabled'] as const) {
     const value = form[key]
@@ -91,6 +108,7 @@ function submit() {
             </div>
             <Button v-if="entryRows.length < 16" variant="secondary" size="sm" @click="addEntry"><Icon name="add" />添加入口</Button>
           </div>
+          <span v-if="!prefillable" class="field-error">所选规则的入口节点不一致：入口留空保持原入口；一旦填写入口，所有选中规则都会改为这组入口并重新分配监听端口。</span>
         </Field>
         <Field v-else label="出口（留空不更新）">
           <EgressSelect v-model="selectedEgress" :options="exitChoices" :clearable="true" placeholder="保持原出口" />
