@@ -71,10 +71,17 @@ func TestRuleEntryTemplatesCRUDAndIsolation(t *testing.T) {
 	}
 
 	// The same egress may be reused by several entries.
-	securityStatus(t, f.request(f.user, "rule-entry-templates", "POST", map[string]any{"name": "共用出口", "entries": []map[string]any{
+	w = f.request(f.user, "rule-entry-templates", "POST", map[string]any{"name": "共用出口", "entries": []map[string]any{
 		{"node_id": ingress, "egress_node_id": egress, "egress_group_id": 0},
 		{"node_id": egress, "egress_node_id": egress, "egress_group_id": 0},
-	}}), 200)
+	}})
+	securityStatus(t, w, 200)
+	var second struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &second); err != nil || second.ID == 0 {
+		t.Fatalf("create second template: %d %s", w.Code, w.Body.String())
+	}
 
 	// Invalid references and shapes are rejected.
 	securityStatus(t, f.request(f.user, "rule-entry-templates", "POST", map[string]any{"name": "重复入口", "entries": []map[string]any{
@@ -89,6 +96,11 @@ func TestRuleEntryTemplatesCRUDAndIsolation(t *testing.T) {
 	}}), 400)
 
 	securityStatus(t, f.request(f.user, "rule-entry-templates/"+strconv.FormatInt(created.ID, 10), "DELETE", nil), 200)
+	w = f.request(f.user, "rule-entry-templates", "GET", nil)
+	if body := w.Body.String(); strings.Contains(body, "改名模板") || !strings.Contains(body, "共用出口") {
+		t.Fatalf("deleting one template affected the wrong rows: %s", body)
+	}
+	securityStatus(t, f.request(f.user, "rule-entry-templates/"+strconv.FormatInt(second.ID, 10), "DELETE", nil), 200)
 	w = f.request(f.user, "rule-entry-templates", "GET", nil)
 	if !strings.Contains(w.Body.String(), "[]") {
 		t.Fatalf("template not deleted: %s", w.Body.String())
